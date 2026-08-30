@@ -34,6 +34,33 @@ function outcomeFromSend(result: SendOutcome): HistoryOutcome {
   return { type: "transport_error", message: result.message, durationMs: result.durationMs };
 }
 
+function errorStatus(err: unknown): number {
+  if (err instanceof SyntaxError) return 400;
+  return 500;
+}
+
+export function parseWebServerArgv(
+  argv: string[],
+): { port: number } | { error: string } {
+  let port = 8787;
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]!;
+    if (arg === "--port") {
+      const raw = argv[i + 1];
+      if (raw === undefined || raw.startsWith("--")) {
+        return { error: "Missing value for --port" };
+      }
+      const n = Number(raw);
+      if (!Number.isInteger(n) || n < 0 || n > 65535) {
+        return { error: `Invalid --port: ${raw}` };
+      }
+      port = n;
+      i++;
+    }
+  }
+  return { port };
+}
+
 async function handleSend(
   req: Request,
   history: ReturnType<typeof createHistoryStore>,
@@ -51,14 +78,21 @@ async function handleSend(
   }
 
   const outcome = await sendRequest(spec);
-  await history.append({ spec, outcome: outcomeFromSend(outcome) });
-
   const preview =
     outcome.kind === "response"
       ? previewBody(outcome.bodyText, outcome.contentType)
       : outcome.message;
 
-  return json({ outcome, preview });
+  let warning: string | undefined;
+  try {
+    await history.append({ spec, outcome: outcomeFromSend(outcome) });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    warning = `Could not write history: ${message}`;
+    console.warn(`bunman: ${warning}`);
+  }
+
+  return json(warning ? { outcome, preview, warning } : { outcome, preview });
 }
 
 async function handleExport(req: Request): Promise<Response> {
@@ -98,35 +132,40 @@ export async function startWebServer(
       port: options.port,
       hostname,
       async fetch(req) {
-        const url = new URL(req.url);
-        const path = url.pathname;
+        try {
+          const url = new URL(req.url);
+          const path = url.pathname;
 
-        if (req.method === "GET" && path === "/") {
-          return serveStatic("index.html");
-        }
-        if (req.method === "GET" && path === "/app.js") {
-          return serveStatic("app.js");
-        }
-        if (req.method === "GET" && path === "/styles.css") {
-          return serveStatic("styles.css");
-        }
-        if (req.method === "POST" && path === "/api/send") {
-          return handleSend(req, history);
-        }
-        if (req.method === "GET" && path === "/api/history") {
-          return json(await history.list());
-        }
-        const historyMatch = /^\/api\/history\/([^/]+)$/.exec(path);
-        if (req.method === "GET" && historyMatch) {
-          const entry = await history.get(decodeURIComponent(historyMatch[1]!));
-          if (!entry) return json({ error: "History entry not found" }, 404);
-          return json(entry);
-        }
-        if (req.method === "POST" && path === "/api/export") {
-          return handleExport(req);
-        }
+          if (req.method === "GET" && path === "/") {
+            return serveStatic("index.html");
+          }
+          if (req.method === "GET" && path === "/app.js") {
+            return serveStatic("app.js");
+          }
+          if (req.method === "GET" && path === "/styles.css") {
+            return serveStatic("styles.css");
+          }
+          if (req.method === "POST" && path === "/api/send") {
+            return await handleSend(req, history);
+          }
+          if (req.method === "GET" && path === "/api/history") {
+            return json(await history.list());
+          }
+          const historyMatch = /^\/api\/history\/([^/]+)$/.exec(path);
+          if (req.method === "GET" && historyMatch) {
+            const entry = await history.get(decodeURIComponent(historyMatch[1]!));
+            if (!entry) return json({ error: "History entry not found" }, 404);
+            return json(entry);
+          }
+          if (req.method === "POST" && path === "/api/export") {
+            return await handleExport(req);
+          }
 
-        return json({ error: "Not found" }, 404);
+          return json({ error: "Not found" }, 404);
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err);
+          return json({ error: message }, errorStatus(err));
+        }
       },
     });
   } catch (err) {
@@ -145,4 +184,31 @@ export async function startWebServer(
       server.stop(true);
     },
   };
+}
+
+if (import.meta.main) {
+  const parsed = parseWebServerArgv(Bun.argv.slice(2));
+  if ("error" in parsed) {
+    console.error(parsed.error);
+    process.exit(1);
+  }
+  try {
+    const server = await startWebServer({
+      port: parsed.port,
+      hostname: "127.0.0.1",
+    });
+    console.log(`Starting bunman UI on http://127.0.0.1:${server.port}`);
+    await new Promise<void>((resolve) => {
+      const shutdown = () => {
+        server.stop();
+        resolve();
+      };
+      process.once("SIGINT", shutdown);
+      process.once("SIGTERM", shutdown);
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error(message);
+    process.exit(1);
+  }
 }

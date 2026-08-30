@@ -72,4 +72,22 @@ describe("history store", () => {
     await store.clear();
     expect(await store.list()).toEqual([]);
   });
+
+  test("append warns and does not throw when history dir is not writable", async () => {
+    const tmp = await mkdtemp(join(tmpdir(), "bunman-"));
+    const homeDir = join(tmp, "not-a-dir");
+    await writeFile(homeDir, "blocked", "utf8");
+    const warnings: string[] = [];
+    const store = createHistoryStore({
+      homeDir,
+      warn: (m) => warnings.push(m),
+    });
+    const entry = await store.append({
+      spec: sampleSpec,
+      outcome: { type: "response", status: 200, durationMs: 1 },
+    });
+    expect(entry.id).toBeTruthy();
+    expect(warnings.length).toBeGreaterThan(0);
+    expect(warnings.join(" ")).toMatch(/history/i);
+  });
 });

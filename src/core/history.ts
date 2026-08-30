@@ -40,9 +40,14 @@ export function createHistoryStore(options: HistoryStoreOptions = {}) {
   }
 
   async function writeAll(entries: HistoryEntry[]): Promise<void> {
-    await mkdir(homeDir, { recursive: true });
-    const payload: FileShape = { entries };
-    await writeFile(filePath, JSON.stringify(payload, null, 2), "utf8");
+    try {
+      await mkdir(homeDir, { recursive: true });
+      const payload: FileShape = { entries };
+      await writeFile(filePath, JSON.stringify(payload, null, 2), "utf8");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      warn(`bunman: could not write history: ${message}`);
+    }
   }
 
   return {
@@ -58,10 +63,15 @@ export function createHistoryStore(options: HistoryStoreOptions = {}) {
         spec: input.spec,
         outcome: input.outcome,
       };
-      const entries = await readAll();
-      entries.push(entry);
-      while (entries.length > maxEntries) entries.shift();
-      await writeAll(entries);
+      try {
+        const entries = await readAll();
+        entries.push(entry);
+        while (entries.length > maxEntries) entries.shift();
+        await writeAll(entries);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        warn(`bunman: could not write history: ${message}`);
+      }
       return entry;
     },
 

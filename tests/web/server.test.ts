@@ -3,7 +3,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHistoryStore } from "../../src/core/history";
-import { startWebServer } from "../../src/web/server";
+import { parseWebServerArgv, startWebServer } from "../../src/web/server";
 import { startEchoServer } from "../helpers/echo-server";
 
 let stopUi = () => {};
@@ -37,6 +37,21 @@ beforeAll(async () => {
 afterAll(() => {
   stopUi();
   stopEcho();
+});
+
+describe("parseWebServerArgv", () => {
+  test("defaults port to 8787", () => {
+    expect(parseWebServerArgv([])).toEqual({ port: 8787 });
+  });
+
+  test("parses --port", () => {
+    expect(parseWebServerArgv(["--port", "9000"])).toEqual({ port: 9000 });
+  });
+
+  test("rejects invalid --port", () => {
+    const parsed = parseWebServerArgv(["--port", "nope"]);
+    expect("error" in parsed).toBe(true);
+  });
 });
 
 describe("web server", () => {
@@ -162,5 +177,100 @@ describe("web server", () => {
 
   test("port in use mentions --port", async () => {
     await expect(startWebServer({ port: uiPort })).rejects.toThrow(/--port/);
+  });
+
+  test("POST /api/send returns 400 JSON for incomplete spec", async () => {
+    const res = await fetch(`http://127.0.0.1:${uiPort}/api/send`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ method: "GET", url: `${echoBase}/` }),
+    });
+    expect(res.status).toBe(400);
+    const data = await res.json();
+    expect(typeof data.error).toBe("string");
+    expect(data.error.length).toBeGreaterThan(0);
+  });
+});
+
+describe("web server history I/O degrade", () => {
+  test("POST /api/send still returns outcome when append throws", async () => {
+    const echo = await startEchoServer();
+    const history = {
+      async append() {
+        throw new Error("EACCES: permission denied");
+      },
+      async list() {
+        return [];
+      },
+      async get() {
+        return null;
+      },
+      async clear() {},
+    };
+    const ui = await startWebServer({
+      port: 0,
+      history: history as ReturnType<typeof createHistoryStore>,
+    });
+    try {
+      const res = await fetch(`http://127.0.0.1:${ui.port}/api/send`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          method: "GET",
+          url: `${echo.baseUrl}/`,
+          query: [],
+          headers: [],
+          body: { type: "none" },
+          auth: { type: "none" },
+        }),
+      });
+      expect(res.status).toBe(200);
+      const data = await res.json();
+      expect(data.outcome.kind).toBe("response");
+      expect(typeof data.preview).toBe("string");
+    } finally {
+      ui.stop();
+      echo.stop();
+    }
+  });
+
+  test("unexpected handler throw returns JSON error not empty 500", async () => {
+    const history = {
+      async append() {
+        return {
+          id: "x",
+          timestamp: new Date().toISOString(),
+          spec: {
+            method: "GET" as const,
+            url: "http://127.0.0.1/",
+            query: [],
+            headers: [],
+            body: { type: "none" as const },
+            auth: { type: "none" as const },
+          },
+          outcome: { type: "response" as const, status: 200, durationMs: 1 },
+        };
+      },
+      async list() {
+        throw new Error("disk exploded");
+      },
+      async get() {
+        return null;
+      },
+      async clear() {},
+    };
+    const ui = await startWebServer({
+      port: 0,
+      history: history as ReturnType<typeof createHistoryStore>,
+    });
+    try {
+      const res = await fetch(`http://127.0.0.1:${ui.port}/api/history`);
+      expect(res.status).toBe(500);
+      const data = await res.json();
+      expect(typeof data.error).toBe("string");
+      expect(data.error.length).toBeGreaterThan(0);
+    } finally {
+      ui.stop();
+    }
   });
 });

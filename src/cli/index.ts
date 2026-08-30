@@ -65,15 +65,21 @@ async function sendAndRecord(
   }
 
   const result = await sendRequest(spec);
-  await history.append({ spec, outcome: outcomeFromSend(result) });
 
   if (result.kind === "response") {
     printResponse(result);
-    return 0;
+  } else {
+    console.error(`Transport error: ${result.message}`);
   }
 
-  console.error(`Transport error: ${result.message}`);
-  return 1;
+  try {
+    await history.append({ spec, outcome: outcomeFromSend(result) });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.warn(`bunman: could not write history: ${message}`);
+  }
+
+  return result.kind === "response" ? 0 : 1;
 }
 
 function formatHistoryLine(entry: HistoryEntry): string {

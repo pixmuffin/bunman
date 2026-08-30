@@ -75,4 +75,38 @@ describe("validateRequestSpec", () => {
       ).ok,
     ).toBe(true);
   });
+
+  test("returns ok:false for incomplete spec without throwing", () => {
+    const incomplete = {
+      method: "GET",
+      url: "http://127.0.0.1/",
+    } as Partial<RequestSpec>;
+    let result: ReturnType<typeof validateRequestSpec> | undefined;
+    expect(() => {
+      result = validateRequestSpec(incomplete as RequestSpec);
+    }).not.toThrow();
+    expect(result?.ok).toBe(false);
+    if (result && !result.ok) expect(result.error.length).toBeGreaterThan(0);
+  });
+
+  test("returns ok:false for missing body/auth/query/headers as any", () => {
+    const incomplete = { method: "GET", url: "http://127.0.0.1/" } as any;
+    expect(validateRequestSpec(incomplete).ok).toBe(false);
+  });
+
+  test("returns ok:false when bearer token is missing without throwing", () => {
+    const spec = {
+      method: "GET",
+      url: "http://127.0.0.1/",
+      query: [],
+      headers: [],
+      body: { type: "none" },
+      auth: { type: "bearer" },
+    } as any;
+    let result: ReturnType<typeof validateRequestSpec> | undefined;
+    expect(() => {
+      result = validateRequestSpec(spec);
+    }).not.toThrow();
+    expect(result?.ok).toBe(false);
+  });
 });

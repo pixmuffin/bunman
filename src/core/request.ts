@@ -85,6 +85,10 @@ const METHODS = new Set(["GET", "POST", "PUT", "PATCH", "DELETE"]);
 export function validateRequestSpec(
   spec: RequestSpec,
 ): { ok: true } | { ok: false; error: string } {
+  if (spec == null || typeof spec !== "object") {
+    return { ok: false, error: "Invalid request spec" };
+  }
+
   if (!METHODS.has(spec.method)) {
     return { ok: false, error: `Unsupported method: ${spec.method}` };
   }
@@ -99,6 +103,23 @@ export function validateRequestSpec(
     return { ok: false, error: "URL must use http or https" };
   }
 
+  if (!Array.isArray(spec.query)) {
+    return { ok: false, error: "query must be an array" };
+  }
+  if (!Array.isArray(spec.headers)) {
+    return { ok: false, error: "headers must be an array" };
+  }
+
+  const body = spec.body;
+  if (body == null || typeof body !== "object" || typeof (body as { type?: unknown }).type !== "string") {
+    return { ok: false, error: "Invalid or missing body" };
+  }
+
+  const auth = spec.auth;
+  if (auth == null || typeof auth !== "object" || typeof (auth as { type?: unknown }).type !== "string") {
+    return { ok: false, error: "Invalid or missing auth" };
+  }
+
   if (
     (spec.method === "GET" || spec.method === "DELETE") &&
     spec.body.type !== "none"
@@ -109,11 +130,17 @@ export function validateRequestSpec(
     };
   }
 
-  if (spec.auth.type === "bearer" && !spec.auth.token.trim()) {
-    return { ok: false, error: "Bearer token is required" };
+  if (spec.auth.type === "bearer") {
+    const token = (spec.auth as { token?: unknown }).token;
+    if (typeof token !== "string" || !token.trim()) {
+      return { ok: false, error: "Bearer token is required" };
+    }
   }
-  if (spec.auth.type === "basic" && !spec.auth.username) {
-    return { ok: false, error: "Basic auth username is required" };
+  if (spec.auth.type === "basic") {
+    const username = (spec.auth as { username?: unknown }).username;
+    if (typeof username !== "string" || !username) {
+      return { ok: false, error: "Basic auth username is required" };
+    }
   }
 
   return { ok: true };

@@ -95,12 +95,16 @@ bun run src/cli/index.ts export curl --id <id>
 Start the local web UI (default **http://127.0.0.1:8787**):
 
 ```bash
+bun run ui
+# or
 bun run src/cli/index.ts ui
 ```
 
 Use another port:
 
 ```bash
+bun run ui -- --port 9000
+# or
 bun run src/cli/index.ts ui --port 9000
 ```
 
