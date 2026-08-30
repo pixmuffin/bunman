@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>bunman</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header>
+      <h1>bunman</h1>
+      <p>Local HTTP client</p>
+    </header>
+    <main>
+      <section class="panel" id="request-panel">
+        <h2>Request</h2>
+        <div class="row">
+          <label>
+            Method
+            <select id="method">
+              <option>GET</option>
+              <option>POST</option>
+              <option>PUT</option>
+              <option>PATCH</option>
+              <option>DELETE</option>
+            </select>
+          </label>
+          <label class="grow">
+            URL
+            <input id="url" type="text" placeholder="https://example.com/path" />
+          </label>
+        </div>
+        <label>
+          Query
+          <span class="hint">Name: value per line</span>
+          <textarea id="query" rows="3" placeholder="page: 1"></textarea>
+        </label>
+        <label>
+          Headers
+          <span class="hint">Name: value per line</span>
+          <textarea id="headers" rows="3" placeholder="Accept: application/json"></textarea>
+        </label>
+        <div class="row">
+          <label>
+            Body type
+            <select id="bodyType">
+              <option value="none">none</option>
+              <option value="json">json</option>
+              <option value="raw">raw</option>
+              <option value="form">form</option>
+            </select>
+          </label>
+          <label>
+            Auth
+            <select id="authType">
+              <option value="none">none</option>
+              <option value="bearer">bearer</option>
+              <option value="basic">basic</option>
+            </select>
+          </label>
+        </div>
+        <label>
+          Body
+          <span class="hint">JSON, raw text, or Name: value per line for form</span>
+          <textarea id="body" rows="8"></textarea>
+        </label>
+        <div id="authBearer" hidden>
+          <label>
+            Bearer token
+            <input id="bearerToken" type="text" autocomplete="off" />
+          </label>
+        </div>
+        <div id="authBasic" hidden>
+          <div class="row">
+            <label>
+              Username
+              <input id="basicUser" type="text" autocomplete="off" />
+            </label>
+            <label>
+              Password
+              <input id="basicPass" type="password" autocomplete="off" />
+            </label>
+          </div>
+        </div>
+        <p id="error" class="error" hidden></p>
+        <div class="actions">
+          <button type="button" id="send">Send</button>
+          <button type="button" id="copyCurl">Copy curl</button>
+          <button type="button" id="copyFetch">Copy fetch</button>
+        </div>
+      </section>
+      <section class="panel" id="response-panel">
+        <h2>Response</h2>
+        <p id="status">Status: —</p>
+        <p id="timing">Duration: —</p>
+        <h3>Headers</h3>
+        <pre id="respHeaders"></pre>
+        <h3>Preview</h3>
+        <pre id="preview"></pre>
+      </section>
+      <section class="panel" id="history-panel">
+        <h2>History</h2>
+        <ul id="historyList"></ul>
+      </section>
+    </main>
+    <script src="/app.js"></script>
+  </body>
+</html>

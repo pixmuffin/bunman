@@ -1,0 +1,158 @@
+:root {
+  color-scheme: light dark;
+  --bg: #111;
+  --panel: #1c1c1c;
+  --border: #333;
+  --text: #eee;
+  --muted: #999;
+  --accent: #6cb6ff;
+  --error: #ff8a8a;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+header {
+  padding: 1rem 1.25rem 0;
+}
+
+header h1 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+header p {
+  margin: 0.15rem 0 0;
+  color: var(--muted);
+}
+
+main {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem 1.25rem 2rem;
+}
+
+@media (min-width: 960px) {
+  main {
+    grid-template-columns: 1.2fr 1fr;
+    grid-template-rows: auto 1fr;
+  }
+  #history-panel {
+    grid-column: 1 / -1;
+  }
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 1rem;
+}
+
+h2,
+h3 {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+}
+
+.row {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.grow {
+  flex: 1;
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.85rem;
+}
+
+.hint {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+input,
+select,
+textarea,
+button {
+  font: inherit;
+  color: inherit;
+  background: #0d0d0d;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0.4rem 0.5rem;
+}
+
+textarea {
+  resize: vertical;
+  min-height: 3rem;
+}
+
+button {
+  cursor: pointer;
+  background: #222;
+}
+
+button:hover {
+  border-color: var(--accent);
+}
+
+.actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+#send {
+  background: #16324d;
+  border-color: var(--accent);
+}
+
+.error {
+  color: var(--error);
+  margin: 0 0 0.75rem;
+}
+
+pre {
+  margin: 0 0 0.75rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: #0d0d0d;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0.6rem;
+  min-height: 3rem;
+}
+
+#historyList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+#historyList li {
+  padding: 0.5rem 0.4rem;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+
+#historyList li:hover,
+#historyList li:focus {
+  outline: none;
+  background: #262626;
+}
+
+#historyList li.empty {
+  cursor: default;
+  color: var(--muted);
+}

@@ -154,9 +154,17 @@ async function main(): Promise<number> {
       return 0;
     }
     case "ui": {
-      console.log(`Starting bunman UI on http://127.0.0.1:${cmd.port}`);
       try {
-        await startWebServer({ port: cmd.port });
+        const server = await startWebServer({ port: cmd.port, history });
+        console.log(`Starting bunman UI on http://127.0.0.1:${server.port}`);
+        await new Promise<void>((resolve) => {
+          const shutdown = () => {
+            server.stop();
+            resolve();
+          };
+          process.once("SIGINT", shutdown);
+          process.once("SIGTERM", shutdown);
+        });
         return 0;
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
