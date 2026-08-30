@@ -1,5 +1,84 @@
 // src/core/request.ts
-import type { RequestSpec } from "./types";
+import type { HttpMethod, RequestSpec, ResolvedRequest } from "./types";
+
+function headerMap(headers: RequestSpec["headers"]): Record<string, string> {
+  const out: Record<string, string> = {};
+  const index = new Map<string, string>(); // lower -> canonical key
+  for (const { name, value } of headers) {
+    const lower = name.toLowerCase();
+    const existing = index.get(lower);
+    if (existing) delete out[existing];
+    index.set(lower, name);
+    out[name] = value;
+  }
+  return out;
+}
+
+function setHeader(
+  headers: Record<string, string>,
+  name: string,
+  value: string,
+): void {
+  for (const key of Object.keys(headers)) {
+    if (key.toLowerCase() === name.toLowerCase()) delete headers[key];
+  }
+  headers[name] = value;
+}
+
+function hasHeader(headers: Record<string, string>, name: string): boolean {
+  return Object.keys(headers).some((k) => k.toLowerCase() === name.toLowerCase());
+}
+
+export function buildResolvedRequest(spec: RequestSpec): ResolvedRequest {
+  const url = new URL(spec.url);
+  for (const { name, value } of spec.query) {
+    url.searchParams.append(name, value);
+  }
+
+  const headers = headerMap(spec.headers);
+
+  if (spec.auth.type === "bearer") {
+    setHeader(headers, "Authorization", `Bearer ${spec.auth.token}`);
+  } else if (spec.auth.type === "basic") {
+    const token = Buffer.from(
+      `${spec.auth.username}:${spec.auth.password}`,
+    ).toString("base64");
+    setHeader(headers, "Authorization", `Basic ${token}`);
+  }
+
+  let body: string | undefined;
+  if (spec.body.type === "json") {
+    body = JSON.stringify(spec.body.value);
+    if (!hasHeader(headers, "Content-Type")) {
+      setHeader(headers, "Content-Type", "application/json");
+    }
+  } else if (spec.body.type === "form") {
+    const params = new URLSearchParams();
+    for (const { name, value } of spec.body.fields) {
+      params.append(name, value);
+    }
+    body = params.toString();
+    if (!hasHeader(headers, "Content-Type")) {
+      setHeader(headers, "Content-Type", "application/x-www-form-urlencoded");
+    }
+  } else if (spec.body.type === "raw") {
+    body = spec.body.value;
+    if (!hasHeader(headers, "Content-Type")) {
+      setHeader(
+        headers,
+        "Content-Type",
+        spec.body.contentType ?? "text/plain",
+      );
+    }
+  }
+
+  return {
+    url: url.toString(),
+    method: spec.method as HttpMethod,
+    headers,
+    body,
+  };
+}
 
 const METHODS = new Set(["GET", "POST", "PUT", "PATCH", "DELETE"]);
 
