@@ -18,7 +18,7 @@ describe("exportFetch", () => {
     expect(out).toContain('method: "POST"');
     expect(out).toContain("Authorization");
     expect(out).toContain("Bearer t");
-    expect(out).toContain('{"a":1}');
+    expect(out).toContain('body: "{\\"a\\":1}"');
   });
 
   test("omits body key when none", () => {

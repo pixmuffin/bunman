@@ -9,7 +9,7 @@ export function exportFetch(spec: RequestSpec): string {
   lines.push(`  method: ${JSON.stringify(resolved.method)},`);
   lines.push(`  headers: ${JSON.stringify(resolved.headers, null, 2).replace(/\n/g, "\n  ")},`);
   if (resolved.body !== undefined) {
-    lines.push(`  body: '${resolved.body.replace(/'/g, "\\'")}',`);
+    lines.push(`  body: ${JSON.stringify(resolved.body)},`);
   }
   lines.push(`});`);
   return lines.join("\n");
