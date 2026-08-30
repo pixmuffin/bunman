@@ -1,8 +1,13 @@
 {
   "name": "bunman",
   "version": "0.1.0",
+  "description": "Local Postman-like HTTP client — CLI and web UI with curl/fetch export and request history",
   "private": true,
   "type": "module",
+  "files": [
+    "src",
+    "README.md"
+  ],
   "bin": {
     "bunman": "./src/cli/index.ts"
   },
